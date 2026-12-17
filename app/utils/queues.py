@@ -146,21 +146,15 @@ class QueryQueue:
         self.conn.close()
 
     def get_user_topics(self, user: str) -> dict[str, str]:
+        # nicknames has no timestamp. Newest topic is the latest query for it.
         self.cursor.execute(
-            "SELECT DISTINCT Topic "
-            "FROM queries "
-            "WHERE User =? "
-            "ORDER BY Timestamp DESC",
-            (user,),
-        )
-        topics = [row[0] for row in self.cursor.fetchall()]
-        # Cannot use a list as binding parameter.
-        # Since `topics` is generated internally, no SQL injection vulnerability.
-        topic_list = ",".join(f"'{topic}'" for topic in topics)
-        self.cursor.execute(
-            "SELECT Topic, Nickname "
+            "SELECT nicknames.Topic, nicknames.Nickname "
             "FROM nicknames "
-            f"WHERE Topic IN ({topic_list}) "
+            "JOIN queries ON queries.Topic = nicknames.Topic "
+            "WHERE queries.User = ? "
+            "GROUP BY nicknames.Topic, nicknames.Nickname "
+            "ORDER BY MAX(queries.Timestamp) DESC",
+            (user,),
         )
         return dict(self.cursor.fetchall())
 
